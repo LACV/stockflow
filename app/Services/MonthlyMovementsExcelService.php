@@ -180,6 +180,7 @@ class MonthlyMovementsExcelService
             ->exists();
 
         $prevMonth = Carbon::create($year, $month, 1)->subMonth();
+        $capCoverage = ($year * 100 + $month) >= 202610;
         $selSnap = $this->monthSnapshot($month, $year);
         $prevSnap = $this->monthSnapshot($prevMonth->month, $prevMonth->year);
 
@@ -291,7 +292,13 @@ class MonthlyMovementsExcelService
                 // inicial + compras - salidas = final. Solo cambia la presentacion: el PPP
                 // no depende de este signo. Los meses cerrados conservan su valor original.
                 $qty = $monthIsClosed ? $qty : abs($qty);
-                $total = $qty * $unit;
+
+                // Desde octubre 2026: si hay stock pero no alcanza, la parte que lo excede
+                // (salida sin cobertura, p. ej. lineas guardadas sin stock) no tiene costo en
+                // la cadena: se valora en 0 para que inicial + compras - salidas = final.
+                // Meses anteriores conservan su valor original.
+                $covered = $capCoverage && $r['stock'] > 0 ? min(abs($qty), $r['stock']) : abs($qty);
+                $total = ($qty < 0 ? -1 : 1) * $covered * $unit;
 
                 $r['cSal'] += $qty;
                 $r['vSal'] += $total;
